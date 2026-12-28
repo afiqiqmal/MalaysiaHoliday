@@ -67,7 +67,7 @@ Group and filter results
 ```php
 $holiday = new MalaysiaHoliday;
 $holiday->fromAllState()->groupByMonth()->get();
-$holiday->fromAllState()->filterByMonth("January")->get();  //date('F')
+$holiday->fromAllState()->filterByMonth("January")->get();  // full name or 1 to 12; anything else throws InvalidArgumentException
 ```
 
 ### School Holidays :school:

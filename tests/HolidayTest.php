@@ -7,6 +7,8 @@ require_once __DIR__.'/Support/Fixtures.php';
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Fixtures;
 use Holiday\MalaysiaHoliday;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * RequestTest.php
@@ -119,5 +121,49 @@ class HolidayTest extends TestCase
             $this->assertSame('National Day', $national['2026-08-31']);
             $this->assertSame('Malaysia Day', $national['2026-09-16']);
         }
+    }
+
+    private static function pages(array &$urls, int $status = 200): MockHttpClient
+    {
+        return new MockHttpClient(function (string $method, string $url) use (&$urls, $status) {
+            $urls[] = basename($url);
+
+            return new MockResponse('<table class="country-table"></table>', ['http_code' => $status]);
+        });
+    }
+
+    public function testSeveralYears()
+    {
+        $urls = [];
+        $response = MalaysiaHoliday::make(self::pages($urls))->fromAllState([2017, 2019])->get();
+        MalaysiaHoliday::make(self::pages($urls))->fromState('Selangor')->ofYear([2017, 2019])->get();
+
+        $this->assertSame([2017, 2019], array_column($response['data']['collection'], 'year'));
+        $this->assertSame(['2017', '2019', '2017', '2019'], $urls);
+    }
+
+    public function testYearIsKeptWhenStateIsChosenAfterIt()
+    {
+        $urls = [];
+        MalaysiaHoliday::make(self::pages($urls))->ofYear(2017)->fromAllState()->get();
+        MalaysiaHoliday::make(self::pages($urls))->ofYear(2017)->fromState('Selangor')->get();
+
+        $this->assertSame(['2017', '2017'], $urls);
+    }
+
+    public function testMissingPageReturnsError()
+    {
+        $urls = [];
+        $response = MalaysiaHoliday::make(self::pages($urls, 404))->fromAllState(2099)->get();
+
+        $this->assertFalse($response['status']);
+        $this->assertArrayHasKey('message', $response);
+    }
+
+    public function testUnknownMonthIsRefused()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        MalaysiaHoliday::make(Fixtures::client())->filterByMonth(13);
     }
 }

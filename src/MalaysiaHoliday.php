@@ -52,7 +52,7 @@ class MalaysiaHoliday
     private string $base_url = "https://www.officeholidays.com/countries/malaysia";
     private Client $client;
 
-    private int|null $year = null;
+    private int|array|null $year = null;
     private string|array|null $region = [];
 
     private int|string|null $month = null;
@@ -71,7 +71,7 @@ class MalaysiaHoliday
     public function fromAllState($year = null): static
     {
         $this->region = null;
-        $this->year = $year;
+        $this->year = $year ?? $this->year;
 
         return $this;
     }
@@ -79,7 +79,7 @@ class MalaysiaHoliday
     public function fromState($region, $year = null): static
     {
         $this->region = $region;
-        $this->year = $year;
+        $this->year = $year ?? $this->year;
         return $this;
     }
 
@@ -97,6 +97,10 @@ class MalaysiaHoliday
 
     public function filterByMonth($month): static
     {
+        if ($month !== null && !$this->checkMonth($month)) {
+            throw new \InvalidArgumentException("[{$month}] is not a month: use 1 to 12 or a full name such as January");
+        }
+
         $this->month = $month;
         return $this;
     }
@@ -112,7 +116,7 @@ class MalaysiaHoliday
                 $result['data'] = [$result['data']];
             }
 
-            if ($this->month != null && $this->checkMonth($this->month)) {
+            if ($this->month !== null) {
                 foreach ($result['data'] as $key => $data) { //regional
                     foreach ($data['collection'] as $index => $collection) { //year
                         $temp = [];
@@ -203,6 +207,8 @@ class MalaysiaHoliday
                     'regional' => $region ?? "Malaysia",
                     'collection' => []
                 ];
+            } catch (\RuntimeException) {
+                return ['status' => false];
             }
         }
 
@@ -239,6 +245,11 @@ class MalaysiaHoliday
     private function crawl($request_url, $currentYear): array
     {
         $crawler = $this->client->request('GET', $request_url);
+
+        if ($this->client->getResponse()->getStatusCode() !== 200) {
+            throw new \RuntimeException("Unable to fetch holidays");
+        }
+
         return $crawler->filter('.country-table tr')->each(
             function ($node) use ($currentYear) {
                 if ($node->children()->nodeName() == 'td') {

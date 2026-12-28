@@ -9,6 +9,8 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Fixtures;
 use Holiday\MalaysiaHoliday;
 use Holiday\MalaysiaSchoolHoliday;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 class SchoolHolidayTest extends TestCase
 {
@@ -113,5 +115,26 @@ class SchoolHolidayTest extends TestCase
 
         $this->assertFalse($response['status']);
         $this->assertArrayHasKey('message', $response);
+    }
+
+    /**
+     * To test a festive holiday that names some states of a group, e.g. "Kumpulan A (Kedah only)"
+     */
+    public function testFestiveHolidayForSomeStatesOnly()
+    {
+        $page = file_get_contents(__DIR__.'/fixtures/festive-holiday-for-some-states.html');
+        $response = MalaysiaSchoolHoliday::make(new MockHttpClient(new MockResponse($page)))
+            ->fromState(['Kedah', 'Kelantan', 'Terengganu', 'Selangor'], 2027)
+            ->get();
+        $starts = array_map(fn ($state) => array_column($state['collection'], 'start_date'), $response['data']);
+
+        $this->assertSame([['2027-02-09'], ['2027-02-06'], ['2027-02-06'], ['2027-02-05']], $starts);
+    }
+
+    public function testYearIsKeptWhenStateIsChosenAfterIt()
+    {
+        $response = MalaysiaSchoolHoliday::make(Fixtures::client())->ofYear(2025)->fromState('Selangor')->get();
+
+        $this->assertSame(2025, $response['year']);
     }
 }

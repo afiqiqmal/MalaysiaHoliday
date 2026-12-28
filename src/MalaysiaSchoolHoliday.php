@@ -29,7 +29,7 @@ class MalaysiaSchoolHoliday
     public function fromAllState($year = null): static
     {
         $this->region = null;
-        $this->year = $year;
+        $this->year = $year ?? $this->year;
 
         return $this;
     }
@@ -37,7 +37,7 @@ class MalaysiaSchoolHoliday
     public function fromState($region, $year = null): static
     {
         $this->region = $region;
-        $this->year = $year;
+        $this->year = $year ?? $this->year;
 
         return $this;
     }
@@ -333,20 +333,25 @@ class MalaysiaSchoolHoliday
         ));
     }
 
+    /**
+     * "Kumpulan A" is every state in the group, "Kumpulan A (Kedah only)" is Kedah
+     */
     private function statesIn(string $text, array $groups): array
     {
         $states = [];
-
-        foreach ($groups as $group) {
-            if (stripos($text, $group['group']) !== false) {
-                $states = array_merge($states, $group['states']);
-            }
-        }
 
         $names = array_merge(MalaysiaHoliday::$region_array, array_keys(MalaysiaHoliday::$related_region));
         foreach ($names as $name) {
             if (preg_match('/\b'.preg_quote($name, '/').'\b/i', $text)) {
                 $states[] = $this->checkRegional($name);
+            }
+        }
+
+        if (empty($states) || !preg_match('/\b(only|sahaja)\b/i', $text)) {
+            foreach ($groups as $group) {
+                if (stripos($text, $group['group']) !== false) {
+                    $states = array_merge($states, $group['states']);
+                }
             }
         }
 
